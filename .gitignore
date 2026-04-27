@@ -1,0 +1,20 @@
+# Dependencias
+node_modules/
+
+# Sesión de WhatsApp (credenciales privadas)
+.baileys_auth_alejo/
+
+# Historial de mensajes locales (datos personales)
+.baileys_messages*.json
+
+# Variables de entorno
+.env
+.env.*
+
+# Logs
+*.log
+npm-debug.log*
+
+# Sistema operativo
+.DS_Store
+Thumbs.db

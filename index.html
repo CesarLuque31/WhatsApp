@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WhatsApp Lite | Alejandro Edition</title>
+    <script src="https://cdn.socket.io/4.7.4/socket.io.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+  @keyframes shimmer { 100% { transform: translateX(100%); } }
+  .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+  .custom-scrollbar::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 10px; }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: #F8FAFC;
+            color: #0F172A;
+            min-height: 100vh;
+        }
+        .glass { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.03); }
+        .input-glass { background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 8px; padding: 12px 16px; color: #0F172A; outline: none; transition: all 0.2s; }\n.input-glass:focus { border-color: #2563EB; background: #FFFFFF; box-shadow: 0 0 0 3px rgba(37,99,235,0.1); }
+        .input-glass:focus {
+            border-color: #4f46e5;
+            background: rgba(0,0,0,0.08);
+        }
+        .btn-primary { background: #2563EB; color: white; transition: all 0.2s; }\n.btn-primary:hover { background: #1D4ED8; box-shadow: 0 4px 12px rgba(37,99,235,0.2); }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px -10px rgba(79, 70, 229, 0.5);
+        }
+        .qr-container {
+            width: 260px;
+            height: 260px;
+            background: white;
+            padding: 20px;
+            border-radius: 20px;
+        }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 10px; }
+
+        .chat-item { padding: 12px 14px; border-radius: 10px; cursor: pointer; border: 1px solid #F1F5F9; background: #FFFFFF; transition: all 0.15s; display: flex; align-items: center; gap: 12px; }\n.chat-item:hover { background: #F8FAFC; border-color: #CBD5E1; }
+        .chat-item:hover { background: rgba(99,102,241,0.12); border-color: rgba(99,102,241,0.3); }
+        .chat-avatar { width: 38px; height: 38px; border-radius: 50%; background: #EFF6FF; color: #2563EB; font-weight: 600; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+        .chat-list { max-height: 340px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+
+
+        /* ── Toast notifications ── */
+        #toast-container {
+            position: fixed;
+            top: 24px;
+            right: 24px;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            pointer-events: none;
+        }
+        .toast {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 14px 20px;
+            border-radius: 16px;
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(0,0,0,0.05);
+            font-size: 14px;
+            font-weight: 500;
+            min-width: 260px;
+            max-width: 380px;
+            pointer-events: all;
+            animation: toastIn 0.35s cubic-bezier(0.34,1.56,0.64,1) forwards;
+            box-shadow: 0 10px 40px -10px rgba(0,0,0,0.15);
+        }
+        .toast.hide { animation: toastOut 0.3s ease forwards; }
+        .toast-success { background: #ECFDF5; border-color: #A7F3D0; color: #065F46; }
+        .toast-error   { background: #FEF2F2; border-color: #FECACA; color: #991B1B; }
+        .toast-info    { background: #EFF6FF; border-color: #BFDBFE; color: #1E40AF; }
+        .toast-warning { background: #FFFBEB; border-color: #FDE68A; color: #92400E; }
+        .toast-icon { font-size: 20px; flex-shrink: 0; }
+        @keyframes toastIn  { from { opacity:0; transform:translateX(60px) scale(0.9); } to { opacity:1; transform:translateX(0) scale(1); } }
+        @keyframes toastOut { from { opacity:1; transform:translateX(0); } to { opacity:0; transform:translateX(60px); } }
+    </style>
+</head>
+
+<body class="bg-[#F8FAFC] text-slate-800 font-['Outfit'] h-screen overflow-hidden flex">
+  <div id="toast-container"></div>
+  
+  <!-- Sidebar -->
+  <aside class="w-72 bg-white border-r border-slate-200 flex flex-col shadow-[4px_0_24px_rgba(0,0,0,0.02)] relative z-10">
+    <div class="p-6 border-b border-slate-100 flex items-center gap-3">
+        <div class="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center text-white font-bold shadow-lg shadow-blue-600/30">A</div>
+        <div>
+            <h1 class="text-xl font-bold text-slate-900 leading-tight">Alejo <span class="text-blue-600">Workspace</span></h1>
+            <p class="text-xs text-slate-500 font-medium">Bulk & Management</p>
+        </div>
+    </div>
+    
+    <div class="flex-1 p-6 flex flex-col justify-end pb-8">
+      <!-- Status Card inside Sidebar -->
+      <div id="connection-card" class="bg-slate-50 rounded-2xl border border-slate-200 p-6 flex flex-col items-center justify-center transition-all shadow-sm">
+          <div id="status-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-red-100 text-red-600 mb-6 border border-red-200 shadow-sm">
+              Desconectado
+          </div>
+          
+          <div id="qr-wrapper" class="w-full bg-white rounded-xl shadow-sm border border-slate-100 p-2 flex items-center justify-center aspect-square flex-col gap-2">
+              <p class="text-slate-400 text-xs text-center font-medium">A la espera de QR...</p>
+          </div>
+
+          <div id="ready-wrapper" class="hidden flex flex-col justify-center items-center text-center">
+              <div class="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mb-3 border-4 border-white shadow-sm">
+                  <svg class="w-8 h-8 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>
+              </div>
+              <p class="text-slate-900 font-bold mb-1">WhatsApp Listo</p>
+              <button id="logout-btn" class="mt-4 px-4 py-2 border border-slate-200 bg-white rounded-lg text-slate-500 hover:text-red-600 hover:border-red-200 hover:bg-red-50 text-xs font-semibold transition-all shadow-sm">Desvincular Sesión</button>
+          </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main View -->
+  <main class="flex-1 h-screen overflow-y-auto relative">
+    <!-- Header Background Decorator -->
+    <div class="absolute top-0 left-0 right-0 h-64 bg-slate-900/5 z-0"></div>
+
+    <div class="max-w-7xl mx-auto p-10 h-full relative z-10">
+        <!-- Header -->
+        <header class="mb-10 flex justify-between items-end">
+            <div>
+                <h2 class="text-3xl font-bold text-slate-900 tracking-tight">Panel de Control</h2>
+                <p class="text-slate-500 mt-2 font-medium">Automatiza y gestiona tus comunicaciones empresariales de WhatsApp.</p>
+            </div>
+            <div class="px-4 py-2 bg-white border border-slate-200 rounded-xl shadow-[0_2px_8px_rgba(0,0,0,0.04)] flex items-center gap-3 text-sm font-semibold">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)] animate-pulse"></span>
+                Servidor Activo
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
+            <!-- Envío Masivo Card -->
+            <div class="bg-white rounded-3xl border border-slate-200 shadow-[0_8px_30px_rgba(0,0,0,0.04)] overflow-hidden flex flex-col">
+                <div class="border-b border-slate-100 bg-slate-50/50 p-6 flex flex-row items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shadow-sm">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900">Difusión Masiva</h3>
+                        <p class="text-xs text-slate-500 font-medium mt-0.5">Envío de campañas y notificaciones en lote</p>
+                    </div>
+                </div>
+                <div class="p-8 flex-1 flex flex-col gap-6">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Contactos (1 x línea)</label>
+                        <textarea id="phone-list" placeholder="Ej: 51912345678" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-4 text-slate-900 text-sm focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 h-28 resize-none transition-all shadow-inner custom-scrollbar"></textarea>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Mensaje Plantilla</label>
+                        <textarea id="bulk-message" placeholder="Hola {{nombre}}, tenemos una oferta espectacular para ti hoy..." class="w-full bg-slate-50 border border-slate-200 rounded-xl p-4 text-slate-900 text-sm focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 h-24 resize-none transition-all shadow-inner custom-scrollbar"></textarea>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Adjunto Multimedia</label>
+                        <label class="flex cursor-pointer group">
+                            <div class="w-full border-2 border-dashed border-slate-200 group-hover:border-blue-400 bg-slate-50 group-hover:bg-blue-50 rounded-xl p-4 flex items-center justify-center gap-3 transition-all">
+                                <svg class="w-5 h-5 text-slate-400 group-hover:text-blue-500 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                                <span id="file-name" class="text-slate-500 group-hover:text-blue-600 text-sm font-semibold transition-colors">Seleccionar Archivo (Opcional)</span>
+                            </div>
+                            <input type="file" id="media-input" class="hidden" accept="image/*">
+                        </label>
+                    </div>
+                    <button id="send-btn" class="mt-auto w-full py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold shadow-[0_4px_14px_0_rgba(37,99,235,0.39)] hover:shadow-[0_6px_20px_rgba(37,99,235,0.23)] hover:-translate-y-0.5 transition-all flex justify-center items-center gap-2 text-sm">
+                        Ejecutar Campaña
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+                    </button>
+
+                    <div id="progress-container" class="hidden mt-2 bg-slate-50 border border-slate-100 rounded-xl p-4">
+                        <div id="progress-bar" class="w-full bg-slate-200 rounded-full h-2 overflow-hidden shadow-inner">
+                            <div id="progress-fill" class="bg-blue-500 h-full transition-all duration-500 relative" style="width: 0%">
+                                <div class="absolute inset-0 bg-white/20 w-full animate-[shimmer_1s_infinite]"></div>
+                            </div>
+                        </div>
+                        <p id="progress-text" class="text-center text-xs font-bold text-slate-500 mt-3 flex items-center justify-center gap-2">
+                             Procesando...
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+                
+                <!-- Extracción de Historial -->
+                <div class="bg-white rounded-3xl border border-slate-200 shadow-[0_8px_30px_rgba(0,0,0,0.04)] overflow-hidden flex flex-col">
+                    <div class="border-b border-slate-100 bg-slate-50/50 p-6 flex flex-row items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 shadow-sm">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-bold text-slate-900">Extracción de Historial</h3>
+                            <p class="text-xs text-slate-500 font-medium mt-0.5">Exporta y archiva conversaciones</p>
+                        </div>
+                    </div>
+                    <div class="p-8 flex-1 flex flex-col gap-5">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">ID de Contacto / Número</label>
+                            <input type="text" id="target-number" placeholder="Ej: 51912345678" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-slate-900 text-sm focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all shadow-inner">
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Desde</label>
+                                <input type="date" id="start-date" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-slate-900 text-sm focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all shadow-inner">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Hasta</label>
+                                <input type="date" id="end-date" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-slate-900 text-sm focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all shadow-inner">
+                            </div>
+                        </div>
+                        <div class="bg-indigo-50/50 border border-indigo-100 rounded-xl p-4 text-xs text-indigo-800 flex gap-3 mt-2 shadow-sm">
+                            <svg class="w-5 h-5 flex-shrink-0 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                            <p class="font-medium leading-relaxed overflow-hidden text-ellipsis whitespace-nowrap">Si omites la fecha "Hasta", se descargará únicamente el historial del día especificado.</p>
+                        </div>
+                        <button id="download-btn" class="mt-4 w-full py-4 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 rounded-xl font-bold transition-all flex justify-center items-center gap-2 cursor-pointer shadow-sm text-sm">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                            Generar y Descargar CSV / TXT
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Importar historial desde celular -->
+                <div class="bg-white rounded-3xl border border-slate-200 shadow-[0_8px_30px_rgba(0,0,0,0.04)] overflow-hidden flex flex-col">
+                    <div class="border-b border-slate-100 bg-slate-50/50 p-6 flex flex-row items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600 shadow-sm">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l4-4m0 0l4 4m-4-4v12"></path></svg>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-bold text-slate-900">Importar desde Celular</h3>
+                            <p class="text-xs text-slate-500 font-medium mt-0.5">Carga el .txt exportado de WhatsApp</p>
+                        </div>
+                    </div>
+                    <div class="p-8 flex-1 flex flex-col gap-5">
+                        <div class="bg-amber-50/60 border border-amber-100 rounded-xl p-4 text-xs text-amber-800 flex gap-3 shadow-sm">
+                            <svg class="w-5 h-5 flex-shrink-0 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                            <p class="font-medium leading-relaxed">En tu celular: abre el chat &rarr; <strong>...</strong> &rarr; <strong>Exportar chat</strong> &rarr; Sin multimedia &rarr; comparte el .txt aqui.</p>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Archivo exportado (.txt)</label>
+                            <label class="flex cursor-pointer group">
+                                <div class="w-full border-2 border-dashed border-amber-200 group-hover:border-amber-400 bg-amber-50/40 group-hover:bg-amber-50 rounded-xl p-4 flex items-center justify-center gap-3 transition-all">
+                                    <svg class="w-5 h-5 text-amber-400 group-hover:text-amber-500 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                                    <span id="import-file-name" class="text-amber-700 group-hover:text-amber-800 text-sm font-semibold transition-colors">Seleccionar archivo .txt</span>
+                                </div>
+                                <input type="file" id="import-file-input" class="hidden" accept=".txt,text/plain">
+                            </label>
+                        </div>
+                        <div id="import-progress" class="hidden bg-slate-50 border border-slate-100 rounded-xl p-3 text-xs text-slate-600 font-medium text-center">Procesando...</div>
+                        <button id="import-btn" class="mt-2 w-full py-4 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-700 rounded-xl font-bold transition-all flex justify-center items-center gap-2 cursor-pointer shadow-sm text-sm">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l4-4m0 0l4 4m-4-4v12"></path></svg>
+                            Importar y Guardar en Sistema
+                        </button>
+                    </div>
+                </div>
+
+            <!-- Buscador de Chats (Ocupa las 3 columnas) -->
+            <div class="col-span-1 xl:col-span-3 bg-white rounded-3xl border border-slate-200 shadow-[0_8px_30px_rgba(0,0,0,0.04)] overflow-hidden flex flex-col mb-10">
+                <div class="border-b border-slate-100 bg-slate-50/50 p-6 flex flex-row items-center justify-between gap-4">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-purple-50 border border-purple-100 flex items-center justify-center text-purple-600 shadow-sm">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8h2a2 2 0 012 2v6a2 2 0 01-2 2h-2v4l-4-4H9a1.994 1.994 0 01-1.414-.586m0 0L11 14h4a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2v4l.586-.586z"></path></svg>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-bold text-slate-900">Directorio de Chats en Caché</h3>
+                            <div class="flex items-center gap-2 mt-0.5">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                <p class="text-xs text-slate-500 font-medium" id="chats-count">Cargando...</p>
+                            </div>
+                        </div>
+                    </div>
+                    <button onclick="loadChats()" class="px-5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-all flex items-center gap-2 shadow-sm">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                        Actualizar
+                    </button>
+                </div>
+                <!-- Search bar -->
+                <div class="p-6 border-b border-slate-100 bg-white">
+                    <div class="relative">
+                        <svg class="w-5 h-5 absolute left-4 top-1/2 transform -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                        <input type="text" id="chat-search" oninput="filterChats()" placeholder="Busca por título o número de teléfono..." class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-12 pr-4 py-3.5 text-slate-900 text-sm font-medium focus:outline-none focus:ring-4 focus:ring-purple-500/10 focus:border-purple-500 transition-all shadow-inner">
+                    </div>
+                </div>
+                <!-- Chats Container -->
+                <div class="p-6 bg-[#F8FAFC]">
+                    <div id="chat-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
+                        <!-- Items rendered by JS -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+  </main>
+
+<script>
+        // ── Toast system ──────────────────────────────────
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function toast(msg, type = 'info', duration = 3500) {
+            const icons = { success: '✅', error: '❌', info: 'ℹ️', warning: '⚠️' };
+            const el = document.createElement('div');
+            el.className = `toast toast-${type}`;
+            const iconSpan = document.createElement('span');
+            iconSpan.className = 'toast-icon';
+            iconSpan.textContent = icons[type];
+            const msgSpan = document.createElement('span');
+            msgSpan.textContent = msg; // textContent prevents XSS (CWE-79)
+            el.appendChild(iconSpan);
+            el.appendChild(msgSpan);
+            document.getElementById('toast-container').appendChild(el);
+            setTimeout(() => {
+                el.classList.add('hide');
+                setTimeout(() => el.remove(), 300);
+            }, duration);
+        }
+
+        const socket = io('http://localhost:3008');
+        const qrWrapper = document.getElementById('qr-wrapper');
+        const readyWrapper = document.getElementById('ready-wrapper');
+        const statusBadge = document.getElementById('status-badge');
+
+        socket.on('qr', (url) => {
+            qrWrapper.innerHTML = `<img src="${url}" class="w-full h-full">`;
+            qrWrapper.classList.remove('hidden');
+            readyWrapper.classList.add('hidden');
+            statusBadge.innerText = 'Esperando QR';
+            statusBadge.className = 'px-4 py-1 rounded-full text-xs font-medium bg-yellow-500/10 text-yellow-500 border border-yellow-500/20';
+            toast('Escanea el código QR con tu teléfono', 'info', 5000);
+        });
+
+        socket.on('ready', () => {
+            qrWrapper.classList.add('hidden');
+            readyWrapper.classList.remove('hidden');
+            statusBadge.innerText = 'Conectado';
+            statusBadge.className = 'px-4 py-1 rounded-full text-xs font-medium bg-emerald-600/10 text-emerald-600 border border-emerald-600/20';
+            toast('¡WhatsApp conectado y listo!', 'success');
+        });
+
+        socket.on('disconnected', () => {
+            qrWrapper.innerHTML = '<p class="text-slate-500 text-xs">Desconectado. Recarga o espera...</p>';
+            qrWrapper.classList.remove('hidden');
+            readyWrapper.classList.add('hidden');
+            statusBadge.innerText = 'Desconectado';
+            toast('WhatsApp desconectado', 'warning');
+        });
+
+        // Mostrar nombre de archivo seleccionado
+        document.getElementById('media-input').onchange = function() {
+            document.getElementById('file-name').innerText = this.files[0] ? this.files[0].name : 'Adjuntar Imagen (Opcional)';
+        };
+
+        // Bulk Actions
+        document.getElementById('send-btn').onclick = async () => {
+            const lines = document.getElementById('phone-list').value.split('\n').filter(l => l.trim());
+            const msg = document.getElementById('bulk-message').value;
+            const mediaInput = document.getElementById('media-input');
+            
+            if(!lines.length || !msg) return toast('Completa el mensaje y los números', 'warning');
+
+            let mediaData = null;
+            if (mediaInput.files[0]) {
+                const file = mediaInput.files[0];
+                const reader = new FileReader();
+                mediaData = await new Promise((resolve) => {
+                    reader.onload = (e) => resolve({
+                        mimetype: file.type,
+                        data: e.target.result.split(',')[1],
+                        filename: file.name
+                    });
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            const recipients = lines.map(n => ({ number: n.trim(), name: 'Cliente' }));
+            socket.emit('start-bulk', { recipients, messageTemplate: msg, media: mediaData });
+            
+            document.getElementById('progress-container').classList.remove('hidden');
+            document.getElementById('progress-text').classList.remove('hidden');
+        };
+
+        socket.on('bulk-status', ({ index, total, number, status }) => {
+            const percent = ((index + 1) / total) * 100;
+            document.getElementById('progress-fill').style.width = `${percent}%`;
+            const labels = { sent: '✅ Enviado', not_found: '👻 No encontrado', error: '❌ Error' };
+            document.getElementById('progress-text').innerText = `${labels[status] || status} → ${number}  (${index+1}/${total})`;
+        });
+
+        socket.on('bulk-complete', () => {
+            toast('¡Bombardeo completado!', 'success', 5000);
+            document.getElementById('progress-text').innerText = '✅ Finalizado';
+        });
+
+        socket.on('error', (msg) => toast(msg, 'error'));
+
+        // Download Actions
+        document.getElementById('download-btn').onclick = async () => {
+            const num = document.getElementById('target-number').value.trim();
+            const startDate = document.getElementById('start-date').value;
+            const endDate = document.getElementById('end-date').value;
+            if (!num) return toast('Indica el número de teléfono', 'warning');
+            if (!startDate) return toast('Indica una fecha de inicio', 'warning');
+
+            toast('Generando historial, espera...', 'info', 8000);
+            let url = `http://localhost:3008/api/chat/${num}/download?startDate=${startDate}`;
+            if (endDate) url += `&endDate=${endDate}`;
+
+            try {
+                const res = await fetch(url);
+                if (!res.ok) throw new Error('Error del servidor: ' + res.status);
+                const blob = await res.blob();
+                const blobUrl = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = blobUrl;
+                a.download = `historial_${num}.txt`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(blobUrl);
+                toast('Descarga iniciada', 'success', 3000);
+            } catch(e) {
+                toast('Error al descargar: ' + e.message, 'error', 5000);
+            }
+        };
+
+        document.getElementById('logout-btn').onclick = () => {
+            socket.emit('logout');
+            toast('Cerrando sesión...', 'warning');
+        };
+
+        // ── Importar historial desde .txt del celular ──────
+        document.getElementById('import-file-input').onchange = function() {
+            document.getElementById('import-file-name').innerText = this.files[0] ? this.files[0].name : 'Seleccionar archivo .txt';
+        };
+
+        document.getElementById('import-btn').onclick = async () => {
+            const fileInput = document.getElementById('import-file-input');
+            if (!fileInput.files[0]) return toast('Selecciona un archivo .txt primero', 'warning');
+
+            const file = fileInput.files[0];
+            const progressEl = document.getElementById('import-progress');
+            progressEl.classList.remove('hidden');
+            progressEl.innerText = 'Leyendo archivo...';
+
+            try {
+                const text = await file.text();
+                // Parsear formato WhatsApp: [DD/MM/YYYY, HH:MM:SS] Nombre: Mensaje
+                // También soporta: DD/MM/YYYY, HH:MM - Nombre: Mensaje (formato antiguo)
+                const lines = text.split('\n');
+                const messages = [];
+                // Detectar número desde el nombre del archivo (WhatsApp_chat_con_51912345678.txt)
+                const phoneMatch = file.name.match(/(\d{7,15})/);
+                const phone = phoneMatch ? phoneMatch[1] : null;
+
+                // Regex para ambos formatos de fecha de WhatsApp
+                const msgRegex = /^\[(\d{1,2}\/\d{1,2}\/\d{2,4}),\s(\d{1,2}:\d{2}:\d{2})\]\s(.+?):\s(.*)$/;
+                const msgRegexAlt = /^(\d{1,2}\/\d{1,2}\/\d{2,4}),\s(\d{1,2}:\d{2})\s-\s(.+?):\s(.*)$/;
+
+                let currentMsg = null;
+                lines.forEach(line => {
+                    const m = line.match(msgRegex) || line.match(msgRegexAlt);
+                    if (m) {
+                        if (currentMsg) messages.push(currentMsg);
+                        const [, datePart, timePart, sender, body] = m;
+                        // Parsear fecha
+                        const [d, mo, y] = datePart.split('/');
+                        const yearFull = y.length === 2 ? '20' + y : y;
+                        const ts = Math.floor(new Date(`${yearFull}-${mo.padStart(2,'0')}-${d.padStart(2,'0')}T${timePart.includes(':') && timePart.split(':').length === 2 ? timePart + ':00' : timePart}`).getTime() / 1000);
+                        currentMsg = { sender: sender.trim(), body: body.trim(), ts, datePart, timePart };
+                    } else if (currentMsg && line.trim()) {
+                        // Mensaje multilinea
+                        currentMsg.body += '\n' + line.trim();
+                    }
+                });
+                if (currentMsg) messages.push(currentMsg);
+
+                if (messages.length === 0) return toast('No se encontraron mensajes en el archivo. Verifica que sea un .txt exportado de WhatsApp.', 'error', 6000);
+
+                progressEl.innerText = `Encontrados ${messages.length} mensajes. Enviando al servidor...`;
+
+                const res = await fetch('http://localhost:3008/api/import', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phone, messages, filename: file.name })
+                });
+                const result = await res.json();
+
+                if (result.ok) {
+                    progressEl.innerText = `Importados ${result.imported} mensajes para ${result.phone}.`;
+                    toast(`Importacion completa: ${result.imported} mensajes guardados`, 'success', 5000);
+                    setTimeout(loadChats, 1500);
+                } else {
+                    throw new Error(result.error || 'Error desconocido');
+                }
+            } catch(e) {
+                progressEl.innerText = 'Error: ' + e.message;
+                toast('Error al importar: ' + e.message, 'error', 6000);
+            }
+        };
+
+        // ── Lista de Chats Disponibles ─────────────────────
+        let allChats = [];
+
+        async function loadChats() {
+            document.getElementById('chats-count').innerText = 'Cargando...';
+            try {
+                const res = await fetch('http://localhost:3008/api/chats');
+                const data = await res.json();
+                allChats = data.chats;
+                document.getElementById('chats-count').innerText = `${data.total} chats disponibles en el store`;
+                renderChats(allChats);
+            } catch(e) {
+                document.getElementById('chats-count').innerText = 'Error al cargar';
+            }
+        }
+
+        function renderChats(chats) {
+            const list = document.getElementById('chat-list');
+            if (!chats.length) {
+                list.innerHTML = '<p class="text-slate-500 text-sm text-center py-4">No se encontraron chats</p>';
+                return;
+            }
+            list.innerHTML = chats.slice(0, 150).map(c => {
+                const safeName  = escapeHtml(c.name || '?');
+                const safePhone = escapeHtml(c.phone || '');
+                const initial   = safeName[0].toUpperCase();
+                return `<div class="chat-item" onclick="selectChat('${safePhone}', '${safeName}')"> 
+                    <div class="chat-avatar">${initial}</div>
+                    <div class="flex-1 min-w-0">
+                        <p class="font-medium text-sm truncate">${safeName}</p>
+                        <p class="text-xs text-slate-500">${safePhone} · ${parseInt(c.mensajes, 10) || 0} mens. · último ${escapeHtml(c.ultimaFecha)}</p>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function filterChats() {
+            const q = document.getElementById('chat-search').value.toLowerCase();
+            const filtered = allChats.filter(c =>
+                c.name.toLowerCase().includes(q) || c.phone.includes(q)
+            );
+            renderChats(filtered);
+        }
+
+        function selectChat(phone, name) {
+            document.getElementById('target-number').value = phone;
+            toast(`Chat seleccionado: ${name}`, 'info', 2000);
+            document.getElementById('target-number').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // Cargar chats al conectar
+        socket.on('ready', () => { setTimeout(loadChats, 1500); });
+        // Intentar cargar al inicio también
+        setTimeout(loadChats, 2000);
+    </script>
+</body>
+</html>
